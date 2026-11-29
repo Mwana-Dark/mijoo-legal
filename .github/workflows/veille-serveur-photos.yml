@@ -1,0 +1,29 @@
+# Garde le serveur photos de MIJOO éveillé : Supabase met en pause un projet gratuit après 7 jours sans activité.
+# Aucun secret : l'adresse de veille ne lit ni n'écrit aucune donnée et n'appelle pas l'IA.
+name: Veille serveur photos
+on:
+  schedule:
+    - cron: "17 6 * * 1,4"   # lundi et jeudi, 6 h 17 UTC
+  workflow_dispatch: {}
+permissions:
+  actions: write   # seulement pour se réactiver lui-même (GitHub coupe les robots après 60 jours sans activité)
+  contents: read
+jobs:
+  veille:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Appel de veille
+        run: |
+          for essai in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "https://djprwspzcpjqzlxelmbj.supabase.co/functions/v1/photo/veille")
+            echo "Essai $essai : $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 20
+          done
+          exit 1
+      - name: Rester actif au-delà de 60 jours
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/veille-serveur-photos.yml/enable"
